@@ -4,6 +4,11 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ## Unreleased
 
+### This fork
+
+- **A new colour gets its settings on the next sync.** Give a filament without any settings the same `Orca: Profile` as another, and the plugin copies that one's settings to it in Spoolman.
+- Air filtration, exhaust fan and multi-tool ramming settings sync too.
+
 ### Fixed
 
 - **The Spoolman tab no longer shows "500 Internal Error".** This happened on Windows. Spoolman now opens as the tab's own page instead of inside a frame. Found and fixed by astranberg (#38).
@@ -22,7 +27,7 @@ Tune a filament's cooling once, and every spool of it gets the settings.
 
 ### Changed (synced settings)
 
-- **Your earlier edits to these settings are shared on the first sync.** Values you changed in OrcaSlicer are saved to Spoolman and apply to every spool of that filament, and to filaments with the same `Orca: Profile`. If two spools had different values, one of them wins: check those filaments after updating. Presets you never edited send nothing to Spoolman, but they get the values you set on another spool of the same filament.
+- **Values you changed in a preset before updating may stay in that preset.** The first sync names them. To share one, enter it in Spoolman.
 
 ## 0.3.0 - 2026-12-26
 

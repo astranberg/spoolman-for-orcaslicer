@@ -245,6 +245,7 @@ lane matching.
 Filaments with the same **Orca: Profile** value in Spoolman share their
 settings. Saving one of their presets writes the change to all of them. In
 per-filament mode they share a single preset named after that value.
+A filament with no settings yet gets the others' on the next sync.
 Clear the field to give a filament its own settings again.
 
 An edit goes to the filaments that share the value when you save. If the

@@ -16,7 +16,7 @@ from .edits import Edits, before_writing, equal, in_old_memory, opened, remember
 from .files import read_json, read_own_json, write_json
 from .lock import one_window
 from .log import log
-from .naming import Target, in_common, is_name_of, recipients, targets_for, unique_names
+from .naming import Target, in_common, is_name_of, recipients, shared_label, targets_for, unique_names
 from .presets import (
     adopt_stray_presets,
     build_preset,
@@ -29,6 +29,7 @@ from .presets import (
     save_preset,
 )
 from .spoolman import Spoolman, SpoolmanError
+from .values import decode_extra
 
 KEPT_NOTE = "Kept in this preset only (Spoolman holds one value for every nozzle type)"
 UNSURE_NOTE = (
@@ -229,6 +230,46 @@ class Syncer:
                 self.spoolman.set_filament_extra(fid, edits.extra)
             report.pushed.append(f"{name}: " + ", ".join(k[len(EXTRA_PREFIX) :] for k in edits.extra))
 
+    def has_settings(self, filament: dict) -> bool:
+        """Whether someone gave this filament a setting. An unticked checkbox doesn't count: Spoolman may
+        store one as false just because the filament was saved."""
+        extra = filament.get("extra") or {}
+        return any(decode_extra(extra.get(f"{EXTRA_PREFIX}{key}")) not in (None, "", False) for key in SYNCED)
+
+    def fill_new(self, spools: list[dict], report: Report) -> None:
+        """Give a filament without any settings those of its shared profile."""
+        filaments = {int(s["filament"]["id"]): s["filament"] for s in spools if "id" in (s.get("filament") or {})}
+        others: list[dict] | None = None
+        for fid, filament in sorted(filaments.items()):
+            label = shared_label(filament).lower()
+            if not label or self.has_settings(filament):
+                continue
+
+            def donates(other: dict, label: str = label) -> bool:
+                return shared_label(other).lower() == label and self.has_settings(other)
+
+            donor = next((f for _, f in sorted(filaments.items()) if donates(f)), None)
+            try:
+                if donor is None:  # the other colours may have no active spool left
+                    others = self.spoolman.filaments() if others is None else others
+                    donor = next((f for f in sorted(others, key=lambda f: int(f["id"])) if donates(f)), None)
+                if donor is None:
+                    continue
+                keys = {f"{EXTRA_PREFIX}{key}" for key in SYNCED}
+                values = {k: v for k, v in donor["extra"].items() if k in keys and decode_extra(v) not in (None, "")}
+                self.spoolman.set_filament_extra(fid, values)
+            except SpoolmanError as exc:
+                report.errors.append(str(exc))
+                continue
+            filament["extra"] = {**(filament.get("extra") or {}), **values}
+            for spool in spools:  # each spool carries its own copy of the filament
+                if (spool.get("filament") or {}).get("id") == fid:
+                    spool["filament"]["extra"] = dict(filament["extra"])
+            names = [
+                f"{(f.get('vendor') or {}).get('name', '')} {f.get('name', '')}".strip() for f in (filament, donor)
+            ]
+            report.pushed.append(f"{names[0]}: settings copied from {names[1]}")
+
     def settle_names(self, targets: list[Target], state: dict, strangers: dict[str, dict]) -> None:
         """Give each preset a name no other one has. Where two have one name (up to 0.2.4), the one whose file
         it is keeps it, as the filament slots mean that one, and the other becomes a new preset."""
@@ -340,6 +381,7 @@ class Syncer:
         report.fields_added = self.spoolman.add_missing_fields(fields)
         if report.fields_added:
             fields = self.spoolman.fields()
+        self.fill_new(spools, report)
         self.folder.mkdir(parents=True, exist_ok=True)
         replaced = adopt_stray_presets(self.folder)
         targets = targets_for(spools, self.per_spool)

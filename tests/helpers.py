@@ -106,6 +106,8 @@ class FakeSpoolman(Spoolman):
             key = path.rsplit("/", 1)[1]
             self.field_defs[key] = {"key": key, **body}
             return self.field_defs[key]
+        if method == "GET" and path == "/api/v1/filament":
+            return copy.deepcopy(list({s["filament"]["id"]: s["filament"] for s in self.data}.values()))
         if method == "GET" and path.startswith("/api/v1/filament/"):
             fid = int(path.rsplit("/", 1)[1])
             return copy.deepcopy(next(s["filament"] for s in self.data if s["filament"]["id"] == fid))

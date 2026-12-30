@@ -173,6 +173,14 @@ class Spoolman:
             raise self.unexpected("GET", path)
         return [s for s in spools if not s.get("archived")]
 
+    def filaments(self) -> list[dict]:
+        """Every filament, also those without an active spool."""
+        path = "/api/v1/filament"
+        answer = self.request("GET", path)
+        if not isinstance(answer, list):
+            raise self.unexpected("GET", path)
+        return [f for f in answer if isinstance(f, dict) and "id" in f]
+
     def fields(self) -> dict[str, dict]:
         path = "/api/v1/field/filament"
         fields = self.request("GET", path)

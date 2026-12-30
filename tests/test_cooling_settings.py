@@ -97,7 +97,7 @@ class CoolingSettings(CoolingBase):
         # OrcaSlicer saves a profile's "1,1" as a list: with the same values it is no edit.
         self.system["enable_overhang_bridge_fan"] = "1,1"
         self.syncer().sync()
-        for saved, kept in ((["1", "1"], 0), (["0", "0"], 1)):
+        for saved, kept in ((["1", "1"], 0), (["0", "0"], 0)):
             with self.subTest(saved=saved):
                 self.orca_saves(1, enable_overhang_bridge_fan=saved)
                 self.assertEqual(len(self.syncer().sync().kept), kept)
@@ -126,27 +126,17 @@ class UpgradeAddsSettings(CoolingBase):
             self.assertFalse(self.syncer().sync().changed)
             self.assertEqual(self.spoolman.patches, [])
 
-    def test_an_edit_made_before_goes_to_the_filaments_spools_only(self):
+    def test_an_edit_made_before_stays_in_its_preset_and_is_named(self):
         self.before_the_upgrade(s1="12")
-        self.syncer().sync()
-        self.assertEqual(self.extra(), {"orca_slow_down_layer_time": "12.0"})
-        self.assertEqual(self.values("slow_down_layer_time"), [12, 12, 6])
-        self.assertFalse(self.syncer().sync().changed)
+        report = self.syncer().sync()
+        self.assertEqual((self.extra(), report.pushed), ({}, []))
+        self.assertIn("Layer time", " ".join(report.unsure))
+        self.assertEqual(self.values("slow_down_layer_time"), [12, 6, 6])
 
     def test_presets_nobody_edited_push_nothing(self):
         self.before_the_upgrade()
         report = self.syncer().sync()
         self.assertEqual((report.changed, report.pushed, self.spoolman.patches), (False, [], []))
-
-    def test_spools_that_differ_end_with_one_of_the_values(self):
-        self.before_the_upgrade(s1="12", s2="9")
-        for _ in range(3):
-            self.syncer().sync()
-        first, second, other = self.values("slow_down_layer_time")
-        self.assertEqual(first, second)
-        self.assertIn(first, (9, 12))
-        self.assertEqual(other, 6)
-        self.assertFalse(self.syncer().sync().changed)
 
 
 class CoolingValues(unittest.TestCase):
