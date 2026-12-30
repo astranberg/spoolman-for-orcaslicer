@@ -93,17 +93,18 @@ class CoolingSettings(CoolingBase):
                 self.assertEqual(self.values(setting), [canonical(default)] * 3)
         self.assertEqual(self.spoolman.patches, [])
 
-    def test_values_per_extruder_variant_stay_in_the_preset(self):
+    def test_one_value_for_every_extruder_variant(self):
         # OrcaSlicer saves a profile's "1,1" as a list: with the same values it is no edit.
         self.system["enable_overhang_bridge_fan"] = "1,1"
         self.syncer().sync()
-        for saved, kept in ((["1", "1"], 0), (["0", "0"], 0)):
-            with self.subTest(saved=saved):
-                self.orca_saves(1, enable_overhang_bridge_fan=saved)
-                self.assertEqual(len(self.syncer().sync().kept), kept)
-                self.assertEqual(self.spoolman.patches, [])
-                self.assertTrue(same_setting(self.preset(1)["enable_overhang_bridge_fan"], saved))
-                self.assertEqual(self.preset(2)["enable_overhang_bridge_fan"], "1,1")
+        self.orca_saves(1, enable_overhang_bridge_fan=["1", "1"])
+        self.assertEqual(self.syncer().sync().kept, [])
+        self.assertEqual(self.spoolman.patches, [])
+        # One new value for all of them goes to Spoolman and to the filament's other spool.
+        self.orca_saves(1, enable_overhang_bridge_fan=["0", "0"])
+        self.assertEqual(self.syncer().sync().kept, [])
+        self.assertEqual(self.extra(), {"orca_enable_overhang_bridge_fan": "false"})
+        self.assertTrue(same_setting(self.preset(2)["enable_overhang_bridge_fan"], ["0"]))
 
     def test_shrinkage_typed_with_a_percent_sign(self):
         for data in self.spoolman.data:
