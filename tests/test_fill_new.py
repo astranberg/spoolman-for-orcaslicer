@@ -1,8 +1,10 @@
 """A filament without settings gets those of its shared Orca: Profile."""
 
 import json
+from unittest import mock
 
 from spoolman_for_orcaslicer.catalog import Catalog
+from spoolman_for_orcaslicer.spoolman import SpoolmanError
 from spoolman_for_orcaslicer.sync import Syncer
 
 from .helpers import Base, FakeSpoolman, filament, spool, system
@@ -57,3 +59,13 @@ class FillNew(Base):
         self.spoolman.filaments = lambda: [black["filament"]]
         self.sync()
         self.assertEqual(self.white()["orca_nozzle_temperature"], "235")
+
+    def test_a_refused_copy_is_reported_and_the_sync_goes_on(self):
+        with mock.patch.object(self.spoolman, "set_filament_extra", side_effect=SpoolmanError("refused")):
+            report = self.sync()
+        self.assertIn("refused", report.errors)
+        self.assertEqual(len(report.created), 2)
+
+    def test_an_odd_answer_for_the_filament_list(self):
+        with mock.patch.object(self.spoolman, "request", return_value={}):
+            self.assertRaises(SpoolmanError, self.spoolman.filaments)
